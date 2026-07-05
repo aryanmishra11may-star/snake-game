@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake X Ultimate</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    background:radial-gradient(circle,#1e293b,#020617);
+    color:white;
+}
+
+.container{
+    text-align:center;
+}
+
+h1{
+    margin-bottom:10px;
+    text-shadow:0 0 15px #22c55e;
+}
+
+.stats{
+    display:flex;
+    justify-content:space-between;
+    margin-bottom:10px;
+    font-size:20px;
+}
+
+canvas{
+    background:#0f172a;
+    border:3px solid #22c55e;
+    border-radius:15px;
+    box-shadow:0 0 20px #22c55e;
+    width:min(90vw,600px);
+    height:auto;
+    touch-action:none;
+}
+
+.touch-controls{
+    display:none;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-top:15px;
+}
+
+.touch-controls button{
+    min-width:64px;
+    min-height:64px;
+    font-size:24px;
+    border-radius:14px;
+    background:#334155;
+    color:white;
+}
+
+@media (max-width:700px){
+    body{
+        padding:20px;
+    }
+
+    button{
+        min-width:180px;
+    }
+
+    .touch-controls{
+        display:flex;
+    }
+}
+
+.screen{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.95);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:15px;
+    z-index:100;
+}
+
+.hidden{
+    display:none;
+}
+
+button{
+    padding:12px 30px;
+    border:none;
+    border-radius:10px;
+    font-size:18px;
+    cursor:pointer;
+    transition:.3s;
+    min-width:220px;
+}
+
+button:hover{
+    transform:scale(1.08);
+}
+
+.easy{background:#22c55e;color:white;}
+.medium{background:#f59e0b;color:white;}
+.hard{background:#ef4444;color:white;}
+.extreme{background:#8b5cf6;color:white;}
+
+.menuBtn{
+    background:#334155;
+    color:white;
+}
+
+.info{
+    margin-top:10px;
+    opacity:.8;
+}
+
+#difficultyMenu{
+    display:none;
+    flex-direction:column;
+    gap:10px;
+}
+</style>
+
+</head>
+
+<body>
+
+<div id="startScreen" class="screen">
+
+```
+<h1>🐍 Snake X Ultimate</h1>
+
+<button class="menuBtn" onclick="showDifficulty()">
+    ▶️ Play Game
+</button>
+
+<button class="menuBtn" onclick="showHighScore()">
+    🏆 High Score
+</button>
+
+<button class="menuBtn" onclick="showControls()">
+    🎮 How To Play
+</button>
+
+<button class="menuBtn" onclick="toggleSound()">
+    🔊 Sound ON/OFF
+</button>
+
+<div id="difficultyMenu">
+
+    <button class="easy" onclick="startGame(150)">
+        🟢 Easy
+    </button>
+
+    <button class="medium" onclick="startGame(100)">
+        🟡 Medium
+    </button>
+
+    <button class="hard" onclick="startGame(70)">
+        🔴 Hard
+    </button>
+
+    <button class="extreme" onclick="startGame(40)">
+        ⚡ Extreme
+    </button>
+
+</div>
+```
+
+</div>
+
+<div id="gameOverScreen" class="screen hidden">
+    <h1>💀 Game Over</h1>
+    <h2 id="finalScore"></h2>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+<div class="container">
+
+```
+<h1>🐍 Snake X Ultimate</h1>
+
+<div class="stats">
+    <span>Score: <span id="score">0</span></span>
+    <span>High Score: <span id="highScore">0</span></span>
+</div>
+
+<canvas id="game" width="600" height="600"></canvas>
+
+<div class="info">
+    SPACE = Pause / Resume
+</div>
+
+<div class="touch-controls" id="touchControls">
+    <button type="button" onclick="setDirection('UP')">⬆</button>
+    <button type="button" onclick="setDirection('LEFT')">⬅</button>
+    <button type="button" onclick="setDirection('DOWN')">⬇</button>
+    <button type="button" onclick="setDirection('RIGHT')">➡</button>
+</div>
+```
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const grid=20;
+
+let snake,food,direction,score,game;
+let paused=false;
+let currentSpeed=100;
+let soundOn=true;
+let audioCtx;
+let musicGain;
+let musicInterval;
+let musicNoteIndex=0;
+let musicPlaying=false;
+const musicNotes=[262,294,330,349,330,294,262,262,294,330,349,330,294,262];
+
+let highScore=
+localStorage.getItem("snakeHighScore")||0;
+
+document.getElementById("highScore").innerText=
+highScore;
+
+initTouchControls();
+
+function showDifficulty(){
+    document.getElementById("difficultyMenu").style.display="flex";
+}
+
+function showHighScore(){
+    alert("🏆 High Score: "+highScore);
+}
+
+function showControls(){
+    alert(
+        "🎮 Controls\n\n"+
+        "⬆ Up Arrow = Move Up\n"+
+        "⬇ Down Arrow = Move Down\n"+
+        "⬅ Left Arrow = Move Left\n"+
+        "➡ Right Arrow = Move Right\n"+
+        "⬆/⬅/⬇/➡ Buttons = Phone Touch Controls\n\n"+
+        "SPACE = Pause / Resume"
+    );
+}
+
+function setDirection(nextDirection){
+    if(nextDirection==='UP' && direction!=='DOWN') direction='UP';
+    if(nextDirection==='DOWN' && direction!=='UP') direction='DOWN';
+    if(nextDirection==='LEFT' && direction!=='RIGHT') direction='LEFT';
+    if(nextDirection==='RIGHT' && direction!=='LEFT') direction='RIGHT';
+}
+
+function initTouchControls(){
+    let startX=0;
+    let startY=0;
+
+    canvas.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1) return;
+        const touch=e.touches[0];
+        startX=touch.clientX;
+        startY=touch.clientY;
+    },{passive:true});
+
+    canvas.addEventListener('touchend',e=>{
+        if(!e.changedTouches.length) return;
+        const touch=e.changedTouches[0];
+        const dx=touch.clientX-startX;
+        const dy=touch.clientY-startY;
+        if(Math.abs(dx) < 30 && Math.abs(dy) < 30) return;
+        if(Math.abs(dx) > Math.abs(dy)){
+            setDirection(dx>0 ? 'RIGHT' : 'LEFT');
+        } else {
+            setDirection(dy>0 ? 'DOWN' : 'UP');
+        }
+    },{passive:true});
+}
+
+function toggleSound(){
+    soundOn=!soundOn;
+    if(soundOn){
+        startMusic();
+        alert("🔊 Sound ON");
+    } else {
+        stopMusic();
+        alert("🔇 Sound OFF");
+    }
+}
+
+function initAudio(){
+    if(audioCtx) return;
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    musicGain=audioCtx.createGain();
+    musicGain.gain.value=0.15;
+    musicGain.connect(audioCtx.destination);
+}
+
+function playTone(frequency,duration){
+    if(!audioCtx) initAudio();
+    const osc=audioCtx.createOscillator();
+    osc.type="sine";
+    osc.frequency.value=frequency;
+    osc.connect(musicGain);
+    osc.start();
+    osc.stop(audioCtx.currentTime+duration);
+}
+
+function startMusic(){
+    if(musicPlaying) return;
+    initAudio();
+    musicPlaying=true;
+    musicInterval=setInterval(()=>{
+        if(!soundOn){
+            stopMusic();
+            return;
+        }
+        playTone(musicNotes[musicNoteIndex%musicNotes.length],0.18);
+        musicNoteIndex++;
+    },220);
+}
+
+function stopMusic(){
+    musicPlaying=false;
+    clearInterval(musicInterval);
+    musicInterval=null;
+}
+
+function initGame(){
+
+    snake=[{x:200,y:200}];
+    direction="RIGHT";
+    score=0;
+    food=randomFood();
+
+    document.getElementById("score").innerText=0;
+}
+
+function randomFood(){
+
+    return{
+        x:Math.floor(Math.random()*30)*grid,
+        y:Math.floor(Math.random()*30)*grid
+    };
+}
+
+function startGame(speed){
+
+    currentSpeed=speed;
+
+    document
+    .getElementById("startScreen")
+    .classList.add("hidden");
+
+    initGame();
+
+    if(soundOn) startMusic();
+
+    clearInterval(game);
+
+    game=setInterval(draw,currentSpeed);
+}
+
+function restartGame(){
+
+    document
+    .getElementById("gameOverScreen")
+    .classList.add("hidden");
+
+    startGame(currentSpeed);
+}
+
+document.addEventListener("keydown",e=>{
+
+    if(e.code==="Space"){
+        paused=!paused;
+        return;
+    }
+
+    if(e.key==="ArrowUp" && direction!=="DOWN")
+        direction="UP";
+
+    if(e.key==="ArrowDown" && direction!=="UP")
+        direction="DOWN";
+
+    if(e.key==="ArrowLeft" && direction!=="RIGHT")
+        direction="LEFT";
+
+    if(e.key==="ArrowRight" && direction!=="LEFT")
+        direction="RIGHT";
+});
+
+function collision(head,array){
+
+    for(let i=0;i<array.length;i++){
+
+        if(
+            head.x===array[i].x &&
+            head.y===array[i].y
+        ){
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function draw(){
+
+    if(paused) return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    ctx.beginPath();
+    ctx.arc(food.x+10,food.y+10,8,0,Math.PI*2);
+    ctx.fillStyle="red";
+    ctx.fill();
+
+    for(let i=0;i<snake.length;i++){
+
+        ctx.fillStyle="#22c55e";
+
+        ctx.fillRect(
+            snake[i].x+1,
+            snake[i].y+1,
+            grid-2,
+            grid-2
+        );
+    }
+
+    let headX=snake[0].x;
+    let headY=snake[0].y;
+
+    if(direction==="UP") headY-=grid;
+    if(direction==="DOWN") headY+=grid;
+    if(direction==="LEFT") headX-=grid;
+    if(direction==="RIGHT") headX+=grid;
+
+    if(headX===food.x && headY===food.y){
+
+        score++;
+
+        document.getElementById("score").innerText=score;
+
+        if(score>highScore){
+
+            highScore=score;
+
+            localStorage.setItem(
+                "snakeHighScore",
+                highScore
+            );
+
+            document.getElementById("highScore")
+            .innerText=highScore;
+        }
+
+        food=randomFood();
+
+    }else{
+        snake.pop();
+    }
+
+    let newHead={x:headX,y:headY};
+
+    if(
+        headX<0 ||
+        headY<0 ||
+        headX>=canvas.width ||
+        headY>=canvas.height ||
+        collision(newHead,snake)
+    ){
+
+        clearInterval(game);
+
+        document.getElementById("finalScore")
+        .innerText="Your Score: "+score;
+
+        document.getElementById("gameOverScreen")
+        .classList.remove("hidden");
+
+        return;
+    }
+
+    snake.unshift(newHead);
+}
+
+</script>
+
+</body>
+</html>
